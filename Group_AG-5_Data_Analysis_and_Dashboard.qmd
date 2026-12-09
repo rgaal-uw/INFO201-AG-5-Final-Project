@@ -1,0 +1,332 @@
+---
+title: "Group AG-5 Data Analysis and Dashboard"
+author: "Richard Gaal, Henry Garcia, Lhotse Rowell"
+format:
+  dashboard:
+    embed-resources: true
+theme: sandstone
+scrolling: true
+---
+
+# Project Context 
+<!-- # Source: https://quarto.org/docs/dashboards/layout.html Used this option to accommodate an image and all the text on the first page without having individual scrolling cards, which looked weird. --> 
+
+```{r}
+#| title: "Loading data"
+#| echo: true
+#| warning: false
+#| fill: false
+library(dplyr)
+library(ggplot2)
+library(plotly)
+ontime_reporting_flights <- read.csv("T_ONTIME_REPORTING.csv")
+acs_data_df <- read.csv("acs5_county.csv")
+airports_df <- read.csv("usairports.csv")
+airport_code <- read.csv("L_AIRPORT.csv")
+airport_id <- read.csv("L_AIRPORT_ID.csv")
+
+airports_df <- airports_df |>
+  left_join(airport_code, by=c("location_id" = "Code"))
+
+airport_id <- airport_id |>
+  distinct(Description, .keep_all = TRUE)
+
+airports_df <- airports_df |>
+  left_join(airport_id, by="Description")
+
+# Joining datasets
+flights_locations_df <- ontime_reporting_flights |>
+  left_join(airports_df, by=c("ORIGIN_AIRPORT_ID" = "Code"))
+
+joined_ontime_reporting_flights <- flights_locations_df |>
+  left_join(acs_data_df, by=c("state" = "State_code", "county" = "County"))
+
+delay_amounts <- ontime_reporting_flights |>
+  summarize(
+    n = n(),
+    n_plane = n_distinct(TAIL_NUM),
+    n_route = n_distinct(OP_CARRIER_FL_NUM),
+    n_carrier = n_distinct(OP_UNIQUE_CARRIER),
+    n_origin = n_distinct(ORIGIN_AIRPORT_ID),
+    num_delayed = sum(DEP_DELAY > 0, na.rm = TRUE),
+    tot_delay = sum(DEP_DELAY[DEP_DELAY > 0], na.rm = TRUE)
+  )
+```
+
+## Project Introduction
+
+<!-- Inserting image done in R Studio Visual Mode -->
+
+::: {.card title="Nearly a quarter of all flights in the US get delayed every year" fill="false"}
+![](flight_delays.jpg){fig-alt="A stock picture of two people looking at a flight information board." fig-align="center" width="500"}
+:::
+
+::: {.card title="Project Introduction" fill="false"}
+Every month over 500,000 flights depart US airports bound for destinations around the world, and every day many of those flights don't quite make it on time causing the dread and stress most people associate strongly with airport navigation and travel. The recent [FAA ground stop](https://www.nytimes.com/2026/11/13/us/markwayne-mullin-faa-ground-stop.html?smid=url-share) has put these fears to the forefront of American travelers' minds and with the holiday season approaching flight delays are a problem even more people are dealing with. We wanted to investigate the amount flights which are actually delayed and what factors could potentially have an effect on airport-wide delay trends.
+
+-   Is there any link between the rates of delays/cancellations in airports and the rates of poverty in the city the airport resides in?
+
+-   Is there a relationship between the aforementioned delays and median household income?
+
+-   Are there specific days that have a noticeably higher, or lower, mean delay time?
+
+We looked at `r delay_amounts$n` flights by `r delay_amounts$n_plane` planes over `r delay_amounts$n_route` routes and analyzed `r delay_amounts$tot_delay` minutes of flight delays at `r delay_amounts$n_origin` airports nation-wide to find out.
+
+Our project investigates airport and flight data, comparing it to economic indicators of the cities those airports reside in to see if there are any correlations. Air travel is a major part of the modern economy, and investigating the ways that it could impact local economies is important to improve the conditions for those living around airports.
+
+We do not have enough information to make any conclusions about the causes of any of the relationships we find. Any conclusions that we make in this report are simply places of interest for further research/investigation. A conclusion such as "flight delays directly cause poverty" are not supportable by our project, nor is it a claim we are making.
+:::
+
+## Proposed Research Questions
+
+::: {.card title="Proposed research questions" fill="false"}
+One research question that we are proposing to our dataset is if there is **any link between the rates of delays/cancellations in airports and the rates of poverty in the city the airport resides in**. This hypothesis is based in the negative economic impacts of delayed and cancelled flights, and so we want to investigate to see if those impacts are appearing in the local economy.
+
+Another research question we're posing for our dataset is comparing if **there is a relationship between the aforementioned delays and median household income**. This hypothesis is based on potential reduced economic demand for airports that are not as consistent as other airports, which might lead to lower incomes in the local area.
+
+A third research question we're posing for our dataset is a bit of a departure (haha) from the previous questions. Instead of using our data to measure find relationships between flights and local economies, using the flight data to help everyday passengers will help them avoid potential delays and cancellations, making their travel easier. **Are there specific days that have a noticeably higher, or lower, mean delay time?** We won't need the census data for this question, as we're only looking at the flight data itself.
+:::
+
+## Data Context
+
+::: {.card title="Data Context" fill="false"}
+We used two data sources for our direct comparisons, and an additional dataset to help join them.
+
+The first dataset we used was a dataset from the Bureau of Transportation Statistics, which is a U.S. government agency. A link to the dataset can be found here: https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FGJ&QO_fu146_anzr=b0-gvzr
+
+This dataset measures all the flights taken with a source or destination within the United States. Since there are so many flights, we opted to take a sample of only the month April 2024. This still gave us 582,205 observations. The data was recorded in 2024, as the data is about current flights. This sample isn't an ideal sample, as only including a month out of the year isn't a fully accurate representation of all flights, including holiday demand increases and other delays due to weather patterns. However, we intentionally picked the most temperate month, both for travel numbers and for weather, to try to get the most "average" month possible.
+
+The second dataset we used was from the United States Census Bureau, another United states government agency. A link to the dataset can be found here: https://www.census.gov/acs/www/data/data-tables-and-tools/data-profiles/2024/
+
+This dataset is a census, which has a lot of data, so we had to find the information specifically about economic indicators. For this dataset, we had 3,222 observations. This data stops in 2024, but it is a 5-Year data profile, meaning that its an average of the observations over a 5 year stretch from 2020-2024. This sample is a really good look at the economic metrics of the entire United States, since its the most recent information and is an average over a period of time. One thing that might be impacting the data is a large portion of it occurred over the COVID pandemic, which might include a temporary economic dip that isn't reflective of those areas today.
+:::
+
+# Research Question 1
+
+## Dataset manipulation {.flow}
+
+```{r}
+#| warning: false
+#| echo: true
+#| fill: false
+#| title: "Manipulating the data to get the average delay time of flights leaving an airport and the rate of poverty in the area around the airport."
+
+## Creating the summarized dataset & additional values
+poverty_and_airports_df <-
+  joined_ontime_reporting_flights |>
+  # Filtering only the relevant information for this visualization
+  select(ORIGIN_AIRPORT_ID, DEP_DELAY, Income.in.the.past.12.months.below.poverty.level, Total.Population, state, name) |>
+  filter(!is.na(DEP_DELAY), Total.Population > 0) |>
+  group_by(ORIGIN_AIRPORT_ID, Income.in.the.past.12.months.below.poverty.level, Total.Population, state, name) |>
+  # Getting the proper summarization values for the visualization
+  summarize(
+    average_delay = mean(DEP_DELAY),
+    median_delay = median(DEP_DELAY),
+    state = unique(state),
+    .groups = "drop_last"
+    ) |>
+  mutate(poverty_rate = Income.in.the.past.12.months.below.poverty.level / Total.Population)
+
+# Calculating R and P values
+## Sources:
+## R-Value: https://www.statology.org/r-cor-function/
+## P-Value: https://www.statology.org/p-value-correlation-r/
+poverty_mean_delay_rvalue <- (cor(poverty_and_airports_df$average_delay,
+             poverty_and_airports_df$poverty_rate,
+             use = "complete.obs"))^2
+
+poverty_mean_delay_pvalue <- cor.test(poverty_and_airports_df$average_delay, poverty_and_airports_df$poverty_rate)$p.value
+```
+
+## Visualization {.flow}
+
+
+```{r}
+#| echo: true
+#| title: "Visualization for Research Question 1"
+#| fill: false
+# Creating Visualization
+ggplotly(ggplot(data = poverty_and_airports_df, aes(
+  x = average_delay,
+  y = poverty_rate
+)) +
+  geom_point(aes(
+    text = paste0("Airport: ", name, "\n", "State: ", state),
+    color = Total.Population
+    )) +
+  # Adding Color to graph for readability and encoding more information
+scale_color_viridis_c(# Source: https://ggplot2.tidyverse.org/reference/scale_viridis.html
+  option = "plasma", 
+  trans = "log10",
+  name = "Total Population",
+  labels = scales::label_comma()) + 
+  # Labels for graph for readability
+    geom_smooth(method = "lm") +
+    labs(
+    x = paste0("Average delay of flight departure time by origin airport \n R^2 value ~ ", round(poverty_mean_delay_rvalue, 3), " | P ~ ",
+               round(poverty_mean_delay_pvalue, 3)),
+    y = "Percentage of population living under the poverty line",
+    title = "Flight delays are weakly linked to poverty"
+  ), 
+tooltip=c("text"))
+```
+
+
+## Analysis {.flow}
+
+::: {.card title = "Visualization Analysis" fill="false"}
+This visualization shows that there is a relationship between the average delay at an airport and the rates of poverty in the surrounding areas. Using the correlation coefficient, R value, we can see that the relationship is pretty weak. However, using the P value, we know that the relationship is statistically significant. This means that the weak relationship observed in the graph is likely relevant and warrants further investigation.
+
+The R value is the strength of the correlation between two variables. R^2 is the amount that the variance in observations can be explained by this relationship. For our research question, this means that only ~2% of the difference in poverty rates can be explained by airport delays. The P value is the odds that our data sample could be due to chance. In this case, its ~1%, which is below the standard of 5%. We learned about R and P values in a stats class we've taken previously, and we learned how to use them in R from a website we've linked in our sources page.
+:::
+
+# Research Question 2
+
+## Dataset manipulation {.flow}
+
+```{r}
+#| warning: false
+#| echo: true
+#| fill: false
+#| title: "Manipulating the data to get the average flight delay and median income the areas around airports."
+income_and_airports_df <-
+  joined_ontime_reporting_flights |>
+  # Filtering only the relevant information for this visualization
+  select(ORIGIN_AIRPORT_ID, DEP_DELAY, Median.Household.Income, Total.Population, city, state) |>
+  filter(!is.na(DEP_DELAY), Total.Population > 0) |>
+  group_by(ORIGIN_AIRPORT_ID, Median.Household.Income, Total.Population, city, state) |>
+  # Summarizing for visualization
+  summarize(
+    average_delay = mean(DEP_DELAY),
+    city = unique(city),
+    state = unique(state),
+    .groups = "drop_last" #Removes the summarize() error
+    ) |>
+  mutate(median_income = Median.Household.Income)
+
+#Calculating R and P values
+delay_income_rvalue = (cor(income_and_airports_df$average_delay,
+             income_and_airports_df$median_income,
+             use = "complete.obs"))^2
+
+delay_income_pvalue = cor.test(income_and_airports_df$average_delay, income_and_airports_df$median_income)$p.value
+```
+
+## Visualization {.flow}
+
+```{r}
+#| echo: true
+#| fill: false
+#| title: "Visualization for Research Question 2"
+# Creating the visualization
+ggplotly(ggplot(data = income_and_airports_df, aes(
+  x = average_delay, y = median_income)) +
+    geom_point(aes(
+      text = paste0(city, ",", state),
+      color = Total.Population
+    )) +
+    # Adding color to encode more information
+  scale_color_viridis_c(# Source: https://ggplot2.tidyverse.org/reference/scale_viridis.html
+    option = "plasma", 
+    trans = "log10",
+    name = "Total Population",
+    labels = scales::label_comma()) +
+    geom_smooth(method = "lm") +
+    # Adding labels for readability
+    labs(
+      x = paste0("Average Departure Delay \n R^2 ~ ", round(delay_income_rvalue, 3), "| P ~ ", round(delay_income_pvalue, 3)),
+      y = "Median Income",
+      title = paste0("No statistical significance between mean departure delay and median income")
+    ),
+  tooltip = c("text"))
+```
+
+## Analysis {fill="false"}
+
+::: {.card title = "Visualization Analysis" fill="false"}
+This visualization shows that there is effectively zero relationship between the average departure delay and the median income. The R value is incredibly small and the P value means that any relationship here can easily be explained by random chance. Interestingly, this is not the finding we see with Research Question #1.
+:::
+
+# Research Question 3
+
+## Row 1{.flow}
+
+```{r}
+#| warning: false
+#| echo: true
+#| fill: false
+#| width: 40%
+#| title: "Manipulating the data to show the average delay time for each day in the week."
+
+delays_by_weekday_df <-
+  joined_ontime_reporting_flights |>
+  # Selecting only the day of week and delay time column
+  select(DAY_OF_WEEK, DEP_DELAY) |>
+  group_by(DAY_OF_WEEK) |>
+  summarize(
+    # finding average delay time
+    mean_delay = mean(DEP_DELAY, na.rm = TRUE)
+  )
+# Note: This is being manually resized to have a width of 40%
+```
+
+```{r}
+#| echo: true
+#| fill: false
+#| title: "Visualization for Research Question 3"
+#| width: 60%
+# Creating visualization  
+ggplotly(ggplot(data = delays_by_weekday_df) +
+  geom_col(aes(
+    x = DAY_OF_WEEK, 
+    y = mean_delay,
+    text = paste0("Average Delay: ", round(mean_delay, 2), " minutes"))) +
+  # Renaming X axis so its easier to understand
+  scale_x_continuous( # Source: https://r-statistics.co/ggplot2-scale_x_continuous-in-R.html
+    breaks = 1:7,
+    labels = c("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+  ) +
+  labs(
+    x = "Days of the Week",
+    y = "Average Delay Time",
+    title = "Monday and Tuesday are the least delayed days of travel"
+  ),
+  tooltip=c("text"))
+```
+
+
+## Row 2
+
+::: {.card title = "Visualization Analysis" fill="false"}
+This visualization clearly shows that days earlier in the week (assuming that Monday is the start of the week) experience significantly smaller average delays compared to days later in the week. The average delay on Thursday can be more than double the average delay on Tuesday, which could help people plan their travel plans.
+:::
+
+# Conclusion, Tools, and Sources
+
+## Conclusions {fill="false"}
+
+::: {.card title="Conclusion" fill="false"}
+One of our three major takeaways from this project is that there is a small, but statistically significant, relationship between airport delays and economic metrics of the area around the airport, specifically poverty rates. However, this does not mean that the airport delays *cause* poverty. What is more probable is that there is a shared factor impacting both the rates of poverty and the state of the airport, like poor job economy in the area, leading to both higher rates of poverty and less tax money available to fund the airport.
+
+A second major takeaway is that while there is a relationship between airport delays and the local economy, this relationship is not felt everywhere. There was effectively no relationship between mean delay and median income, which might point to an inequality in the areas around airports with heavy delays.
+
+Our third major takeaway is less significant, but more personally relevant. The best days to travel for minimizing delays are Monday and Tuesday. We assumed it would be closer to the middle of the week, as towards the end of the week would have leisure travel and the beginning would have work traveling, but we were wrong. If you need to travel and absolutely cannot have delays, consider booking your flight for a Monday or a Tuesday.
+
+Information about how airports and metrics of the local economy are related was our over-arching question, and some of the information we found, namely research question #1, gave us some answers about that.
+
+Again, our dataset is only looking at specifically April of 2024. This means that it is not representative of air travel over the course of a year, nor is it necessarily representative of air travel today. We were unable to utilize a larger dataset due to the sheer number of observations (flights) in April, and if we had more time, we would've liked to look at the entire year of 2024. There's also zero consideration for airport size or location, which could greatly impact the amount of delays an airport has.
+
+As our project focused on the economic impacts of airport delays, our future steps would include determining which economic metrics actually have a relationship between airport efficiency, and then further investigation into *why* there is this relationship, because as stated previously, the correlation between mean departure delays and poverty rates is not causation.
+:::
+
+## Coding Notes {fill="false"}
+
+::: {.card title="Coding Notes" fill="false"}
+For the Quarto formatting, due to the amount of text on our first page, we opted to use "scrolling: true" for our document to make it nicer, rather than having every card contain a scroll wheel. To do this, we looked up "How to make a Quarto Dashboard Scrollable" and used this documentation link: https://quarto.org/docs/dashboards/layout.html
+
+For our data analysis, we used R and P values to determine the relevance of our variable relationships. We used the websites  https://www.statology.org/r-cor-function/ and https://www.statology.org/p-value-correlation-r/ for the R and P values respectively. 
+
+We also used scale_color_viridis_c to have accessible color scales for our visualizations, using this ggplot documentation: https://ggplot2.tidyverse.org/reference/scale_viridis.html. 
+
+Finally, to have more readable legends for our color scales, we used scale_x_continuous(). We learned how to use this function from https://r-statistics.co/ggplot2-scale_x_continuous-in-R.html, which allowed us to convert from scientific notation to a standard form.
+:::
