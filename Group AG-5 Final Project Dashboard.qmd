@@ -19,11 +19,11 @@ scrolling: true
 library(dplyr)
 library(ggplot2)
 library(plotly)
-ontime_reporting_flights <- read.csv("T_ONTIME_REPORTING.csv")
-acs_data_df <- read.csv("acs5_county.csv")
-airports_df <- read.csv("usairports.csv")
-airport_code <- read.csv("L_AIRPORT.csv")
-airport_id <- read.csv("L_AIRPORT_ID.csv")
+ontime_reporting_flights <- read.csv("Data Files/T_ONTIME_REPORTING.csv")
+acs_data_df <- read.csv("Data Files/acs5_county.csv")
+airports_df <- read.csv("Data Files/usairports.csv")
+airport_code <- read.csv("Data Files/L_AIRPORT.csv")
+airport_id <- read.csv("Data Files/L_AIRPORT_ID.csv")
 
 airports_df <- airports_df |>
   left_join(airport_code, by=c("location_id" = "Code"))
@@ -275,6 +275,7 @@ delays_by_weekday_df <-
 #| fill: false
 #| title: "Visualization for Research Question 3"
 #| width: 60%
+#| warning: false
 # Creating visualization  
 ggplotly(ggplot(data = delays_by_weekday_df) +
   geom_col(aes(
