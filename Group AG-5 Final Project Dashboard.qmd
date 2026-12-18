@@ -13,7 +13,6 @@ scrolling: true
 
 ```{r}
 #| title: "Loading data"
-#| echo: true
 #| warning: false
 #| fill: false
 library(dplyr)
@@ -107,7 +106,6 @@ This dataset is a census, which has a lot of data, so we had to find the informa
 
 ```{r}
 #| warning: false
-#| echo: true
 #| fill: false
 #| title: "Manipulating the data to get the average delay time of flights leaving an airport and the rate of poverty in the area around the airport."
 
@@ -142,7 +140,6 @@ poverty_mean_delay_pvalue <- cor.test(poverty_and_airports_df$average_delay, pov
 
 
 ```{r}
-#| echo: true
 #| title: "Visualization for Research Question 1"
 #| fill: false
 # Creating Visualization
@@ -186,7 +183,6 @@ The R value is the strength of the correlation between two variables. R^2 is the
 
 ```{r}
 #| warning: false
-#| echo: true
 #| fill: false
 #| title: "Manipulating the data to get the average flight delay and median income the areas around airports."
 income_and_airports_df <-
@@ -215,7 +211,6 @@ delay_income_pvalue = cor.test(income_and_airports_df$average_delay, income_and_
 ## Visualization {.flow}
 
 ```{r}
-#| echo: true
 #| fill: false
 #| title: "Visualization for Research Question 2"
 # Creating the visualization
@@ -253,7 +248,6 @@ This visualization shows that there is effectively zero relationship between the
 
 ```{r}
 #| warning: false
-#| echo: true
 #| fill: false
 #| width: 40%
 #| title: "Manipulating the data to show the average delay time for each day in the week."
@@ -271,7 +265,6 @@ delays_by_weekday_df <-
 ```
 
 ```{r}
-#| echo: true
 #| fill: false
 #| title: "Visualization for Research Question 3"
 #| width: 60%
